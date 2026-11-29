@@ -42,12 +42,14 @@ export function cleanCustomer(raw: Partial<Record<keyof CustomerInput, unknown>>
   };
 }
 
-export function validateCustomer(c: CustomerInput): CustomerErrors {
+export function validateCustomer(c: CustomerInput, allowedPlaces?: readonly string[]): CustomerErrors {
   const e: CustomerErrors = {};
   if (c.name.length < 2) e.name = "اكتب اسمك بالكامل.";
   else if (c.name.length > 120) e.name = "الاسم طويل جدًا.";
   if (!PHONE_RE.test(c.phone)) e.phone = "اكتب رقم موبايل مصري صحيح (مثال: 01012345678).";
-  if (!(governorates as readonly string[]).includes(c.governorate)) e.governorate = "اختار المحافظة.";
+  const validGov = (governorates as readonly string[]).includes(c.governorate);
+  const validPlace = !!c.place && (!allowedPlaces || allowedPlaces.includes(c.place));
+  if (!validGov && !validPlace) e.governorate = "اختار المحافظة أو المكان.";
   if (c.area.length < 1) e.area = "اكتب المنطقة.";
   else if (c.area.length > 120) e.area = "المنطقة طويلة جدًا.";
   if (c.address.length < 3) e.address = "اكتب العنوان بالتفصيل.";

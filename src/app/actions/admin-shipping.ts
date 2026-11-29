@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { parseMoney } from "@/lib/admin/validate";
 import { governorates } from "@/lib/governorates";
@@ -30,28 +31,26 @@ export async function saveShipping(_prev: ShippingState, formData: FormData): Pr
 
 export async function addShippingPlace(_prev: PlaceActionState, formData: FormData): Promise<PlaceActionState> {
   const { supabase } = await requireAdmin();
-  const governorate = String(formData.get("governorate") ?? "").trim();
   const name = String(formData.get("name") ?? "").normalize("NFC").trim();
   const rawFee = formData.get("fee");
   const fee = parseMoney(rawFee, 10000);
 
-  if (!(governorates as readonly string[]).includes(governorate)) return { ok: false, message: "المحافظة غير صحيحة." };
   if (!name || name.length > 120) return { ok: false, message: "اكتب اسم المكان / المنطقة (حتى 120 حرف)." };
   if (fee === null || fee === "blank") return { ok: false, message: "اكتب سعر الشحن الصحيح للمكان." };
 
   const { error } = await supabase.from("shipping_places").insert({
-    governorate,
     name,
     fee,
   });
 
   if (error) {
-    if (error.code === "23505") return { ok: false, message: "المكان ده مضاف بالفعل لنفس المحافظة." };
+    if (error.code === "23505") return { ok: false, message: "المكان ده مضاف بالفعل." };
     return { ok: false, message: "تعذّر إضافة المكان. جرّب تاني." };
   }
 
   invalidateShipping();
-  return { ok: true, message: `تمت إضافة «${name}» لمحافظة ${governorate}.` };
+  revalidatePath("/admin/shipping");
+  return { ok: true, message: `تمت إضافة «${name}».` };
 }
 
 export async function updateShippingPlace(_prev: PlaceActionState, formData: FormData): Promise<PlaceActionState> {
@@ -70,11 +69,12 @@ export async function updateShippingPlace(_prev: PlaceActionState, formData: For
   }).eq("id", id);
 
   if (error) {
-    if (error.code === "23505") return { ok: false, message: "اسم المكان موجود بالفعل في نفس المحافظة." };
+    if (error.code === "23505") return { ok: false, message: "اسم المكان موجود بالفعل." };
     return { ok: false, message: "تعذّر تعديل المكان. جرّب تاني." };
   }
 
   invalidateShipping();
+  revalidatePath("/admin/shipping");
   return { ok: true, message: `تم تعديل المكان «${name}».` };
 }
 
@@ -87,5 +87,6 @@ export async function deleteShippingPlace(_prev: PlaceActionState, formData: For
   if (error) return { ok: false, message: "تعذّر حذف المكان." };
 
   invalidateShipping();
+  revalidatePath("/admin/shipping");
   return { ok: true, message: "تم حذف المكان بنجاح." };
 }

@@ -9,6 +9,7 @@ const UP = "uploads/2026-03/0b6c1f4e-8c0e-4f0a-9d53-0d1c3f3f2a11.png";
 // ---- a tiny fake of the service-role client (only what placeOrder touches) ----
 const state = {
   fees: { القاهرة: 40, الجيزة: null } as Record<string, number | null>,
+  places: { "مدينة نصر": 55 } as Record<string, number>,
   existing: new Set<string>([UP, PROOF]),
   rpcCalls: [] as { name: string; args: { p_order: Record<string, unknown>; p_items: Record<string, unknown>[] } }[],
   rpcError: null as { message: string } | null,
@@ -49,6 +50,7 @@ vi.mock("@/lib/supabase/admin", () => ({
             };
           }
           if (table === "shipping_rates") return { data: eqVal in state.fees ? { fee: state.fees[eqVal] } : null, error: null };
+          if (table === "shipping_places") return { data: eqVal in state.places ? { fee: state.places[eqVal] } : null, error: null };
           return { data: null, error: null };
         });
         const origEq = q.eq as () => unknown;
@@ -200,6 +202,19 @@ describe("placeOrder", () => {
     expect((await place({ paymentMethod: "card" })).ok).toBe(false);
     expect((await place({ website: "http://spam" })).ok).toBe(false);
     expect(state.rpcCalls).toHaveLength(0);
+  });
+
+  it("prices standalone shipping places independently and snapshots the applied shipping price", async () => {
+    const r = await place({
+      customer: { ...customer, governorate: "مدينة نصر", place: "مدينة نصر" },
+    });
+    expect(r.ok).toBe(true);
+    const { p_order } = state.rpcCalls[0].args;
+    expect(p_order.governorate).toBe("مدينة نصر");
+    expect(p_order.place).toBeNull();
+    expect(p_order.shipping).toBe(55);
+    expect(p_order.total).toBe(Number(p_order.subtotal) + 55);
+    expect(p_order.deposit_amount).toBe(Math.round((Number(p_order.total) * 0.5) * 100) / 100);
   });
 
   it("surfaces a database failure without leaking details", async () => {

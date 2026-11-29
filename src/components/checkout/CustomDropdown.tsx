@@ -6,7 +6,6 @@ import { Icon } from "@/components/ui/Icon";
 export type CustomSelectOption = {
   value: string;
   label: string;
-  group?: string;
   disabled?: boolean;
 };
 
@@ -45,17 +44,6 @@ export function CustomDropdown({
     }
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [open]);
-
-  // Group options by group if present
-  const grouped: { group?: string; items: CustomSelectOption[] }[] = [];
-  for (const opt of options) {
-    const last = grouped[grouped.length - 1];
-    if (last && last.group === opt.group) {
-      last.items.push(opt);
-    } else {
-      grouped.push({ group: opt.group, items: [opt] });
-    }
-  }
 
   return (
     <div
@@ -119,64 +107,38 @@ export function CustomDropdown({
             padding: "6px 0",
           }}
         >
-          {grouped.map((grp, gIdx) => (
-            <div
-              key={gIdx}
-              className="c-dropdown-group"
-              style={{
-                borderTop: gIdx > 0 ? "1px solid #e2ddd5" : "none",
-                marginTop: gIdx > 0 ? 4 : 0,
-                paddingTop: gIdx > 0 ? 4 : 0,
-              }}
-            >
-              {grp.group && (
-                <div
-                  style={{
-                    padding: "10px 16px 6px",
-                    fontSize: 14,
-                    fontWeight: 700,
-                    color: "var(--ink)",
-                  }}
-                >
-                  {grp.group}
-                </div>
-              )}
-              {grp.items.map((opt) => {
-                const isSelected = opt.value === value;
-                const isPlaceUnderGroup = !!opt.group && opt.value.includes("::");
-                const isGov = !opt.group || !opt.value.includes("::");
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    disabled={opt.disabled}
-                    onClick={() => {
-                      if (opt.disabled) return;
-                      onChange(opt.value);
-                      setOpen(false);
-                    }}
-                    style={{
-                      width: "100%",
-                      textAlign: "right",
-                      padding: isPlaceUnderGroup ? "8px 28px 8px 16px" : "10px 16px",
-                      background: isSelected ? "var(--accent-tint, #fff8eb)" : "transparent",
-                      border: "none",
-                      cursor: opt.disabled ? "not-allowed" : "pointer",
-                      fontSize: 14,
-                      color: opt.disabled ? "var(--muted)" : "var(--ink)",
-                      fontWeight: isSelected ? 700 : isGov ? 700 : 400,
-                      display: "block",
-                      opacity: opt.disabled ? 0.6 : 1,
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                disabled={opt.disabled}
+                onClick={() => {
+                  if (opt.disabled) return;
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                style={{
+                  width: "100%",
+                  textAlign: "right",
+                  padding: "10px 16px",
+                  background: isSelected ? "var(--accent-tint, #fff8eb)" : "transparent",
+                  border: "none",
+                  cursor: opt.disabled ? "not-allowed" : "pointer",
+                  fontSize: 14,
+                  color: opt.disabled ? "var(--muted)" : "var(--ink)",
+                  fontWeight: isSelected ? 700 : 400,
+                  display: "block",
+                  opacity: opt.disabled ? 0.6 : 1,
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

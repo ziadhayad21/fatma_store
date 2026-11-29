@@ -124,11 +124,11 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
             const { data: placeData, error: placeErr } = await sb
               .from("shipping_places")
               .select("fee")
-              .eq("governorate", g)
               .eq("name", customer.place)
               .maybeSingle();
             if (placeErr) throw placeErr;
             if (placeData?.fee !== null && placeData?.fee !== undefined) return Number(placeData.fee);
+            return null;
           }
           const { data, error } = await sb.from("shipping_rates").select("fee").eq("governorate", g).maybeSingle();
           if (error) throw error;
@@ -174,14 +174,15 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   if (!pay.ok) return { ok: false, error: pay.error };
 
   // 5) one atomic write
+  const destinationName = customer.place || customer.governorate;
   const { data, error } = await sb.rpc("create_order", {
     p_order: {
       customer_name: customer.name,
       phone: customer.phone,
-      governorate: customer.governorate,
+      governorate: destinationName,
       area: customer.area,
       address: customer.address,
-      place: customer.place || null,
+      place: null,
       notes: customer.notes,
       payment_method: input.paymentMethod,
       subtotal: priced.subtotal,
@@ -240,8 +241,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       number: Number(res.number),
       customerName: customer.name,
       phone: customer.phone,
-      governorate: customer.governorate,
-      place: customer.place || undefined,
+      governorate: destinationName,
+      place: undefined,
       area: customer.area,
       address: customer.address,
       notes: customer.notes ?? "",

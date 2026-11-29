@@ -1,16 +1,23 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
-import { saveShipping, addShippingPlace, updateShippingPlace, deleteShippingPlace, type ShippingState, type PlaceActionState } from "@/app/actions/admin-shipping";
+import {
+  saveShipping,
+  addShippingPlace,
+  updateShippingPlace,
+  deleteShippingPlace,
+  type ShippingState,
+} from "@/app/actions/admin-shipping";
 import { Icon } from "@/components/ui/Icon";
 import type { ShippingRate, ShippingPlace } from "@/lib/data/types";
 
-export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
+export function ShippingForm({ rates, places }: { rates: ShippingRate[]; places: ShippingPlace[] }) {
+  const router = useRouter();
   const [state, action, pending] = useActionState<ShippingState, FormData>(saveShipping, { ok: false, message: "" });
 
   // Place dialog/modal states
   const [addPlaceModalOpen, setAddPlaceModalOpen] = useState(false);
-  const [placeGov, setPlaceGov] = useState<string>("");
   const [placeName, setPlaceName] = useState("");
   const [placeFee, setPlaceFee] = useState("");
   const [placeError, setPlaceError] = useState("");
@@ -19,8 +26,7 @@ export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
   // Edit place states
   const [editingPlace, setEditingPlace] = useState<ShippingPlace | null>(null);
 
-  function openAddPlace(gov: string) {
-    setPlaceGov(gov);
+  function openAddPlace() {
     setPlaceName("");
     setPlaceFee("");
     setPlaceError("");
@@ -31,7 +37,6 @@ export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
     e.preventDefault();
     setPlaceError("");
     const fd = new FormData();
-    fd.set("governorate", placeGov);
     fd.set("name", placeName);
     fd.set("fee", placeFee);
 
@@ -39,6 +44,7 @@ export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
       const res = await addShippingPlace({ ok: false, message: "" }, fd);
       if (res.ok) {
         setAddPlaceModalOpen(false);
+        router.refresh();
       } else {
         setPlaceError(res.message);
       }
@@ -58,6 +64,7 @@ export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
       const res = await updateShippingPlace({ ok: false, message: "" }, fd);
       if (res.ok) {
         setEditingPlace(null);
+        router.refresh();
       } else {
         setPlaceError(res.message);
       }
@@ -69,118 +76,125 @@ export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
     const fd = new FormData();
     fd.set("id", id);
     startPlaceTransition(async () => {
-      await deleteShippingPlace({ ok: false, message: "" }, fd);
+      const res = await deleteShippingPlace({ ok: false, message: "" }, fd);
+      if (res.ok) router.refresh();
     });
   }
 
   return (
     <>
-      <form action={action}>
-        <div className="adm-ship-grid">
-          {rates.map((r) => {
-            const hasPlaces = (r.places?.length ?? 0) > 0;
-            const isUnset = r.fee === null && !hasPlaces;
-            return (
-              <div key={r.governorate} className={`adm-ship-card${isUnset ? " unset" : ""}`}>
-                <div className="adm-ship-card-head">
-                  <div className="adm-ship-card-title">
-                    <span className="adm-ship-card-gov">{r.governorate}</span>
-                    {hasPlaces && (
-                      <span className="adm-ship-badge" title={`${r.places!.length} أماكن مخصصة`}>
-                        {r.places!.length} {r.places!.length === 1 ? "مكان مخصص" : "أماكن"}
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="adm-ship-btn-add"
-                    title={`إضافة مكان مخصص في ${r.governorate}`}
-                    onClick={() => openAddPlace(r.governorate)}
-                  >
-                    <Icon name="plus" size={13} /> مكان
-                  </button>
-                </div>
-
-                <div className="adm-ship-card-input-row">
-                  <label htmlFor={`fee-${r.governorate}`} className="adm-ship-label">
-                    <span>السعر العام للمحافظة:</span>
-                  </label>
-                  <div className="adm-ship-input-wrap">
-                    <input
-                      id={`fee-${r.governorate}`}
-                      type="text"
-                      inputMode="decimal"
-                      name={`fee:${r.governorate}`}
-                      defaultValue={r.fee === null ? "" : String(r.fee)}
-                      placeholder="غير متاح"
-                      aria-label={`السعر العام لشحن ${r.governorate}`}
-                      aria-invalid={state.errors?.[r.governorate] ? true : undefined}
-                      dir="ltr"
-                    />
-                    <small>ج.م</small>
-                  </div>
-                </div>
-
-                {hasPlaces && (
-                  <div className="adm-ship-places-list">
-                    <div className="adm-ship-places-title">الأماكن المخصصة ({r.places!.length}):</div>
-                    <ul>
-                      {r.places!.map((p) => (
-                        <li key={p.id} className="adm-ship-place-item">
-                          <span className="adm-ship-place-name">{p.name}</span>
-                          <span className="adm-ship-place-fee" dir="ltr">{p.fee} ج.م</span>
-                          <div className="adm-ship-place-actions">
-                            <button
-                              type="button"
-                              className="adm-ship-action-btn"
-                              title="تعديل"
-                              onClick={() => {
-                                setEditingPlace(p);
-                                setPlaceName(p.name);
-                                setPlaceFee(String(p.fee));
-                                setPlaceError("");
-                              }}
-                            >
-                              <Icon name="arrow" size={12} />
-                            </button>
-                            <button
-                              type="button"
-                              className="adm-ship-action-btn delete"
-                              title="حذف"
-                              onClick={() => handleDeletePlace(p.id)}
-                            >
-                              <Icon name="close" size={12} />
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 24, flexWrap: "wrap" }}>
-          <button className="adm-btn primary" type="submit" disabled={pending}>
-            {pending ? "جاري الحفظ…" : "حفظ الأسعار العامة"}
+      {/* Standalone Places Section */}
+      <section style={{ marginBottom: 32 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 18 }}>أماكن شحن مستقلة ({places.length})</h2>
+            <p className="adm-sub" style={{ margin: "4px 0 0" }}>أماكن مستقلة بتظهر للعميل مباشرة في قائمة الشحن بسعرها الخاص.</p>
+          </div>
+          <button type="button" className="adm-btn primary" onClick={openAddPlace}>
+            <Icon name="plus" size={15} /> إضافة مكان
           </button>
-          {state.message && (
-            <span className={state.ok ? "adm-ok" : "adm-err"} role="status">
-              {state.message}
-            </span>
-          )}
         </div>
-      </form>
+
+        {places.length > 0 ? (
+          <div className="adm-ship-grid">
+            {places.map((p) => (
+              <div key={p.id} className="adm-ship-card">
+                <div className="adm-ship-card-head">
+                  <span className="adm-ship-card-gov">{p.name}</span>
+                  <div className="adm-ship-place-actions">
+                    <button
+                      type="button"
+                      className="adm-ship-action-btn"
+                      title="تعديل"
+                      onClick={() => {
+                        setEditingPlace(p);
+                        setPlaceName(p.name);
+                        setPlaceFee(String(p.fee));
+                        setPlaceError("");
+                      }}
+                    >
+                      <Icon name="arrow" size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="adm-ship-action-btn delete"
+                      title="حذف"
+                      onClick={() => handleDeletePlace(p.id)}
+                    >
+                      <Icon name="close" size={14} />
+                    </button>
+                  </div>
+                </div>
+                <div className="adm-ship-card-input-row">
+                  <span className="adm-ship-label">سعر الشحن:</span>
+                  <span className="adm-ship-place-fee" dir="ltr">{p.fee} ج.م</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="adm-sub" style={{ margin: 0 }}>مفيش أماكن مستقلة مضافة لسه. اضغط «إضافة مكان» لإضافة مكان جديد.</p>
+        )}
+      </section>
+
+      {/* Governorates Section */}
+      <section>
+        <h2 style={{ margin: "0 0 14px", fontSize: 18 }}>أسعار المحافظات</h2>
+        <form action={action}>
+          <div className="adm-ship-grid">
+            {rates.map((r) => {
+              const isUnset = r.fee === null;
+              return (
+                <div key={r.governorate} className={`adm-ship-card${isUnset ? " unset" : ""}`}>
+                  <div className="adm-ship-card-head">
+                    <div className="adm-ship-card-title">
+                      <span className="adm-ship-card-gov">{r.governorate}</span>
+                    </div>
+                  </div>
+
+                  <div className="adm-ship-card-input-row">
+                    <label htmlFor={`fee-${r.governorate}`} className="adm-ship-label">
+                      <span>سعر الشحن:</span>
+                    </label>
+                    <div className="adm-ship-input-wrap">
+                      <input
+                        id={`fee-${r.governorate}`}
+                        type="text"
+                        inputMode="decimal"
+                        name={`fee:${r.governorate}`}
+                        defaultValue={r.fee === null ? "" : String(r.fee)}
+                        placeholder="غير متاح"
+                        aria-label={`سعر شحن ${r.governorate}`}
+                        aria-invalid={state.errors?.[r.governorate] ? true : undefined}
+                        dir="ltr"
+                      />
+                      <small>ج.م</small>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 24, flexWrap: "wrap" }}>
+            <button className="adm-btn primary" type="submit" disabled={pending}>
+              {pending ? "جاري الحفظ…" : "حفظ أسعار المحافظات"}
+            </button>
+            {state.message && (
+              <span className={state.ok ? "adm-ok" : "adm-err"} role="status">
+                {state.message}
+              </span>
+            )}
+          </div>
+        </form>
+      </section>
 
       {/* Add Place Dialog */}
       {addPlaceModalOpen && (
         <div className="adm-ship-modal-overlay" onClick={() => setAddPlaceModalOpen(false)}>
           <div className="adm-ship-modal" onClick={(e) => e.stopPropagation()} dir="rtl">
             <div className="adm-ship-modal-head">
-              <h3>إضافة مكان مخصص في محافظة {placeGov}</h3>
+              <h3>إضافة مكان شحن جديد</h3>
               <button
                 type="button"
                 className="adm-ship-modal-close"
@@ -192,7 +206,7 @@ export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
             <form onSubmit={handleAddPlaceSubmit}>
               <div className="adm-ship-modal-body">
                 <div className="adm-f">
-                  <label htmlFor="place-name">اسم المكان / المنطقة</label>
+                  <label htmlFor="place-name">اسم المكان</label>
                   <input
                     id="place-name"
                     type="text"
@@ -245,7 +259,7 @@ export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
         <div className="adm-ship-modal-overlay" onClick={() => setEditingPlace(null)}>
           <div className="adm-ship-modal" onClick={(e) => e.stopPropagation()} dir="rtl">
             <div className="adm-ship-modal-head">
-              <h3>تعديل المكان في محافظة {editingPlace.governorate}</h3>
+              <h3>تعديل المكان</h3>
               <button
                 type="button"
                 className="adm-ship-modal-close"
@@ -257,7 +271,7 @@ export function ShippingForm({ rates }: { rates: ShippingRate[] }) {
             <form onSubmit={handleEditPlaceSubmit}>
               <div className="adm-ship-modal-body">
                 <div className="adm-f">
-                  <label htmlFor="edit-place-name">اسم المكان / المنطقة</label>
+                  <label htmlFor="edit-place-name">اسم المكان</label>
                   <input
                     id="edit-place-name"
                     type="text"

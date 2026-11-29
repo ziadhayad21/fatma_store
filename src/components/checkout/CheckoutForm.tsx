@@ -13,7 +13,7 @@ import { ProductThumb } from "@/components/shop/ProductThumb";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { cleanCustomer, validateCustomer, type CustomerErrors, type CustomerInput } from "@/lib/checkout";
-import type { ShippingRate } from "@/lib/data/types";
+import type { ShippingPlace, ShippingRate } from "@/lib/data/types";
 import { formatPrice } from "@/lib/format";
 import { governorates } from "@/lib/governorates";
 import { defaultPaymentMethod, paymentMethods } from "@/lib/payments";
@@ -26,7 +26,7 @@ import { useCartHydrated } from "@/store/useStoreHydrated";
 
 const EMPTY: CustomerInput = { name: "", phone: "", governorate: "", area: "", address: "", notes: "" };
 
-export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
+export function CheckoutForm({ rates, places }: { rates: ShippingRate[]; places: ShippingPlace[] }) {
   const uid = useId();
   const storedLines = useCart((s) => s.lines);
   const clear = useCart((s) => s.clear);
@@ -62,15 +62,13 @@ export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
   // final height instead of flashing the empty state (that made the footer jump)
   const waiting = !hydrated || (storedLines.length > 0 && !loaded);
   const itemsTotal = roundMoney(lines.reduce((a, l) => a + productPrice(products.get(l.productId)!, { color: l.color, qty: l.qty }).price, 0));
-  const rate = rates.find((r) => r.governorate === form.governorate);
-  const places = rate?.places ?? [];
-  const hasPlaces = places.length > 0;
+  const selectedPlace = form.place ? places.find((p) => p.name === form.place) ?? null : null;
+  const rate = !selectedPlace ? rates.find((r) => r.governorate === form.governorate) : undefined;
   const generalAvailable = !!rate && rate.fee !== null;
-  const selectedPlace = hasPlaces && form.place ? places.find((p) => p.name === form.place) : null;
 
   // Shipping fee resolution:
-  // 1. If form.place matches a configured place for form.governorate, use that place's fee.
-  // 2. Otherwise use the governorate's general fee.
+  // 1. If a standalone place is selected, use its configured fee.
+  // 2. Otherwise use the selected governorate's fee.
   const shippingFee: number | null = selectedPlace
     ? selectedPlace.fee
     : generalAvailable
@@ -85,7 +83,8 @@ export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
     ? Math.max(...depositLines.map((l) => products.get(l.productId)?.deposit_percent ?? 50))
     : 50;
   const deposit = requiresDeposit ? depositAmount(total, appliedDepositPercent) : 0;
-  const shippingBlocked = !!form.governorate && !shippingKnown;
+  const selectedDestination = selectedPlace ? selectedPlace.name : form.governorate;
+  const shippingBlocked = !!selectedDestination && !shippingKnown;
 
   const set = (k: keyof CustomerInput) => (v: string) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -96,7 +95,7 @@ export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
     ev.preventDefault();
     setFormError("");
     const customer = cleanCustomer(form);
-    const found = validateCustomer(customer);
+    const found = validateCustomer(customer, places.map((p) => p.name));
     if (Object.keys(found).length) {
       setErrors(found);
       const first = (["name", "phone", "governorate", "area", "address", "notes"] as const).find((k) => found[k]);
@@ -104,14 +103,14 @@ export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
       return;
     }
     if (shippingBlocked) {
-      setErrors({ governorate: "الشحن لمحافظتك مش متاح دلوقتي." });
+      setErrors({ governorate: "الشحن للمكان ده مش متاح دلوقتي." });
       return;
     }
     if (requiresDeposit && (!proofPath || proofBusy)) { setFormError("ارفع صورة إثبات تحويل العربون قبل إرسال الطلب."); return; }
     start(async () => {
       const submitCustomer: CustomerInput = {
         ...customer,
-        place: form.place && form.place !== "__general__" ? form.place : undefined,
+        place: form.place || undefined,
       };
       const res = await placeOrder({
         customer: submitCustomer,
@@ -145,42 +144,27 @@ export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
   }
 
   const dropdownOptions: CustomSelectOption[] = [];
+  for (const p of places) {
+    dropdownOptions.push({
+      value: `place::${p.id}`,
+      label: p.name,
+    });
+  }
   for (const g of governorates) {
     const r = rates.find((x) => x.governorate === g);
-    const plList = r?.places ?? [];
     const generalOff = !r || r.fee === null;
-    const allOff = generalOff && plList.length === 0;
-
-    if (allOff) {
-      dropdownOptions.push({
-        value: g,
-        label: `${g} — الشحن غير متاح حاليًا`,
-        disabled: true,
-      });
-      continue;
-    }
-
-    if (plList.length > 0) {
-      for (const p of plList) {
-        dropdownOptions.push({
-          group: g,
-          value: `${g}::${p.name}`,
-          label: p.name,
-        });
-      }
-      if (!generalOff) {
-        dropdownOptions.push({
-          group: g,
-          value: g,
-          label: `${g} (باقي المناطق)`,
-        });
-      }
-    } else {
-      dropdownOptions.push({
-        value: g,
-        label: g,
-      });
-    }
+    dropdownOptions.push(
+      generalOff
+        ? {
+            value: `gov::${g}`,
+            label: `${g} — الشحن غير متاح حاليًا`,
+            disabled: true,
+          }
+        : {
+            value: `gov::${g}`,
+            label: g,
+          },
+    );
   }
 
   const isEmpty = !waiting && lines.length === 0;
@@ -263,12 +247,12 @@ export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
                   {fieldErr("phone")}
                 </div>
                 <div className="fld">
-                  <label htmlFor={`${uid}-governorate`}>المحافظة</label>
+                  <label htmlFor={`${uid}-governorate`}>المحافظة / المكان</label>
                   <CustomDropdown
                     id={`${uid}-governorate`}
                     name="governorate"
-                    placeholder="اختار المحافظة"
-                    value={form.place ? `${form.governorate}::${form.place}` : form.governorate}
+                    placeholder="اختار المحافظة أو المكان"
+                    value={selectedPlace ? `place::${selectedPlace.id}` : form.governorate ? `gov::${form.governorate}` : ""}
                     options={dropdownOptions}
                     hasError={!!err("governorate")}
                     describedBy={err("governorate") ? `${uid}-governorate-e` : undefined}
@@ -277,11 +261,15 @@ export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
                         setForm((prev) => ({ ...prev, governorate: "", place: undefined }));
                         return;
                       }
-                      if (val.includes("::")) {
-                        const [gov, pl] = val.split("::");
-                        setForm((prev) => ({ ...prev, governorate: gov, place: pl }));
-                      } else {
-                        setForm((prev) => ({ ...prev, governorate: val, place: undefined }));
+                      if (val.startsWith("place::")) {
+                        const id = val.slice("place::".length);
+                        const pl = places.find((p) => p.id === id);
+                        if (pl) {
+                          setForm((prev) => ({ ...prev, governorate: pl.name, place: pl.name }));
+                        }
+                      } else if (val.startsWith("gov::")) {
+                        const gov = val.slice("gov::".length);
+                        setForm((prev) => ({ ...prev, governorate: gov, place: undefined }));
                       }
                       if (errors.governorate) setErrors((errs) => ({ ...errs, governorate: undefined }));
                     }}
@@ -370,12 +358,18 @@ export function CheckoutForm({ rates }: { rates: ShippingRate[] }) {
             </div>
             <div style={{ height: 1, background: "#dcd8d1" }} />
             <div className="sl"><span className="muted">المنتجات</span><span className="price">{formatPrice(itemsTotal)}</span></div>
+            {selectedDestination && (
+              <div className="sl">
+                <span className="muted">المكان المختار</span>
+                <span>{selectedDestination}</span>
+              </div>
+            )}
             <div className="sl">
               <span className="muted">الشحن</span>
               {shippingKnown ? (
                 <span className="price">{formatPrice(shippingFee!)}</span>
               ) : (
-                <span style={{ fontSize: 14 }}>{shippingBlocked ? "غير متاح حاليًا" : "اختار المحافظة"}</span>
+                <span style={{ fontSize: 14 }}>{shippingBlocked ? "غير متاح حاليًا" : "اختار المحافظة أو المكان"}</span>
               )}
             </div>
             <div style={{ height: 1, background: "#dcd8d1" }} />

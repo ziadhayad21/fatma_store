@@ -1,6 +1,6 @@
 import { createPublicClient } from "@/lib/supabase/public";
 import type { Category, ColorOption, Product, ProductImage, ProductPage, ProductRow, PublicSuggestion, Review } from "@/lib/types";
-import type { CatalogSource, ShippingRate } from "./types";
+import type { CatalogSource, ShippingPlace, ShippingRate } from "./types";
 
 type JoinedColor = {
   price: number | string;
@@ -203,23 +203,26 @@ export const supabaseSource: CatalogSource = {
   },
 
   async shippingRates(): Promise<ShippingRate[]> {
-    const sb = createPublicClient();
-    const [{ data: rates, error: ratesErr }, { data: places, error: placesErr }] = await Promise.all([
-      sb.from("shipping_rates").select("governorate, fee"),
-      sb.from("shipping_places").select("id, governorate, name, fee").order("name"),
-    ]);
-    if (ratesErr) fail("shipping rates", ratesErr);
-    const placesByGov = new Map<string, { id: string; governorate: string; name: string; fee: number }[]>();
-    for (const p of places ?? []) {
-      const g = p.governorate as string;
-      const list = placesByGov.get(g) ?? [];
-      list.push({ id: p.id as string, governorate: g, name: p.name as string, fee: Number(p.fee) });
-      placesByGov.set(g, list);
-    }
-    return (rates ?? []).map((r) => ({
+    const { data, error } = await createPublicClient()
+      .from("shipping_rates")
+      .select("governorate, fee");
+    if (error) fail("shipping rates", error);
+    return (data ?? []).map((r) => ({
       governorate: r.governorate as string,
       fee: r.fee === null ? null : Number(r.fee),
-      places: placesByGov.get(r.governorate as string) ?? [],
+    }));
+  },
+
+  async shippingPlaces(): Promise<ShippingPlace[]> {
+    const { data, error } = await createPublicClient()
+      .from("shipping_places")
+      .select("id, name, fee")
+      .order("name");
+    if (error) fail("shipping places", error);
+    return (data ?? []).map((p) => ({
+      id: p.id as string,
+      name: p.name as string,
+      fee: Number(p.fee),
     }));
   },
 };

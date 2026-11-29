@@ -1378,33 +1378,6 @@
   font-weight: 700;
   color: #0F172A;
 }
-.adm-ship-badge {
-  font-size: 11px;
-  background: #EEF2F6;
-  color: #475569;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-.adm-ship-btn-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #334155;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.adm-ship-btn-add:hover {
-  background: #F1F5F9;
-  border-color: #CBD5E1;
-  color: #0F172A;
-}
 .adm-ship-card-input-row {
   display: flex;
   align-items: center;
@@ -1431,41 +1404,6 @@
   padding: 4px 8px;
   font-size: 14px;
   font-weight: 600;
-}
-.adm-ship-places-list {
-  background: #F8FAFC;
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 13px;
-}
-.adm-ship-places-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: #64748B;
-  margin-bottom: 8px;
-}
-.adm-ship-places-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.adm-ship-place-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 6px;
-  padding: 6px 10px;
-}
-.adm-ship-place-name {
-  font-weight: 500;
-  color: #1E293B;
-  flex: 1;
 }
 .adm-ship-place-fee {
   font-weight: 600;

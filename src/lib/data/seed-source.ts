@@ -3,7 +3,7 @@ import { seedProducts } from "../seed-products";
 import { governorates } from "../governorates";
 import { fromPrice } from "../pricing/discount";
 import type { Category, Product, ProductRow } from "../types";
-import type { CatalogSource, ShippingRate } from "./types";
+import type { CatalogSource, ShippingPlace, ShippingRate } from "./types";
 
 /**
  * In-memory data source with the same query shapes the Supabase source will have
@@ -137,6 +137,10 @@ export const seedSource: CatalogSource = {
 
   async shippingRates(): Promise<ShippingRate[]> {
     // seed mode: fees unset, exactly like the production seed
-    return governorates.map((g) => ({ governorate: g, fee: null, places: [] }));
+    return governorates.map((g) => ({ governorate: g, fee: null }));
+  },
+
+  async shippingPlaces(): Promise<ShippingPlace[]> {
+    return [];
   },
 };

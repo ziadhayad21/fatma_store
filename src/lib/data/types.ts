@@ -1,7 +1,7 @@
 import type { Category, Product, ProductPage, ProductSort, PublicSuggestion, Review } from "@/lib/types";
 
-export type ShippingPlace = { id: string; governorate: string; name: string; fee: number };
-export type ShippingRate = { governorate: string; fee: number | null; places?: ShippingPlace[] };
+export type ShippingPlace = { id: string; name: string; fee: number };
+export type ShippingRate = { governorate: string; fee: number | null };
 
 /** Read side of the catalog. Implemented by the Supabase source and by the seed fallback. */
 export interface CatalogSource {
@@ -15,6 +15,7 @@ export interface CatalogSource {
   diyProduct(categorySlug: string): Promise<Product | null>;
   related(slug: string, limit: number): Promise<Product[]>;
   shippingRates(): Promise<ShippingRate[]>;
+  shippingPlaces(): Promise<ShippingPlace[]>;
   /** published reviews, in display order */
   reviews(): Promise<Review[]>;
   /** suggestions, newest first; `before` (ISO date) loads the next page */

@@ -10,6 +10,6 @@ export const instant = false;
 
 export default async function CheckoutPage() {
   await connection();
-  const rates = await source.shippingRates();
-  return <CheckoutForm rates={rates} />;
+  const [rates, places] = await Promise.all([source.shippingRates(), source.shippingPlaces()]);
+  return <CheckoutForm rates={rates} places={places} />;
 }
