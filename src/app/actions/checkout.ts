@@ -82,7 +82,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   if (Object.keys(fieldErrors).length) return { ok: false, error: "راجع البيانات المكتوبة.", fieldErrors };
 
   if (!isPaymentMethodId(input.paymentMethod)) return { ok: false, error: "طريقة الدفع غير متاحة." };
-  if (!(await allow("order"))) return { ok: false, error: RATE_LIMITED_MESSAGE };
+  if (!(await allow("order", customer.phone))) return { ok: false, error: RATE_LIMITED_MESSAGE };
   const lines = parseLines(input.lines);
   if (!lines) return { ok: false, error: "السلة فاضية أو فيها بيانات غير صحيحة." };
 
