@@ -62,7 +62,7 @@ export function CheckoutForm({ rates, places }: { rates: ShippingRate[]; places:
   // final height instead of flashing the empty state (that made the footer jump)
   const waiting = !hydrated || (storedLines.length > 0 && !loaded);
   const itemsTotal = roundMoney(lines.reduce((a, l) => a + productPrice(products.get(l.productId)!, { color: l.color, qty: l.qty }).price, 0));
-  const selectedPlace = form.place ? places.find((p) => p.name === form.place) ?? null : null;
+  const selectedPlace = form.placeId ? places.find((p) => p.id === form.placeId) ?? null : null;
   const rate = !selectedPlace ? rates.find((r) => r.governorate === form.governorate) : undefined;
   const generalAvailable = !!rate && rate.fee !== null;
 
@@ -95,7 +95,7 @@ export function CheckoutForm({ rates, places }: { rates: ShippingRate[]; places:
     ev.preventDefault();
     setFormError("");
     const customer = cleanCustomer(form);
-    const found = validateCustomer(customer, places.map((p) => p.name));
+    const found = validateCustomer(customer, places.map((p) => p.id));
     if (Object.keys(found).length) {
       setErrors(found);
       const first = (["name", "phone", "governorate", "area", "address", "notes"] as const).find((k) => found[k]);
@@ -108,12 +108,8 @@ export function CheckoutForm({ rates, places }: { rates: ShippingRate[]; places:
     }
     if (requiresDeposit && (!proofPath || proofBusy)) { setFormError("ارفع صورة إثبات تحويل العربون قبل إرسال الطلب."); return; }
     start(async () => {
-      const submitCustomer: CustomerInput = {
-        ...customer,
-        place: form.place || undefined,
-      };
       const res = await placeOrder({
-        customer: submitCustomer,
+        customer,
         website,
         customizationNotes,
         depositMethod,
@@ -258,18 +254,17 @@ export function CheckoutForm({ rates, places }: { rates: ShippingRate[]; places:
                     describedBy={err("governorate") ? `${uid}-governorate-e` : undefined}
                     onChange={(val) => {
                       if (!val) {
-                        setForm((prev) => ({ ...prev, governorate: "", place: undefined }));
+                        setForm((prev) => ({ ...prev, governorate: "", placeId: undefined }));
                         return;
                       }
                       if (val.startsWith("place::")) {
                         const id = val.slice("place::".length);
-                        const pl = places.find((p) => p.id === id);
-                        if (pl) {
-                          setForm((prev) => ({ ...prev, governorate: pl.name, place: pl.name }));
+                        if (places.some((p) => p.id === id)) {
+                          setForm((prev) => ({ ...prev, governorate: "", placeId: id }));
                         }
                       } else if (val.startsWith("gov::")) {
                         const gov = val.slice("gov::".length);
-                        setForm((prev) => ({ ...prev, governorate: gov, place: undefined }));
+                        setForm((prev) => ({ ...prev, governorate: gov, placeId: undefined }));
                       }
                       if (errors.governorate) setErrors((errs) => ({ ...errs, governorate: undefined }));
                     }}

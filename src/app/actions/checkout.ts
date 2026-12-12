@@ -113,6 +113,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
 
   // 3) price everything on the server
   let priced;
+  let destinationName = customer.governorate;
   try {
     priced = await priceOrder({
       lines,
@@ -120,15 +121,16 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       governorate: customer.governorate,
       modules: activePricingModules({
         shippingFee: async (g) => {
-          if (customer.place) {
+          if (customer.placeId) {
             const { data: placeData, error: placeErr } = await sb
               .from("shipping_places")
-              .select("fee")
-              .eq("name", customer.place)
+              .select("name, fee")
+              .eq("id", customer.placeId)
               .maybeSingle();
             if (placeErr) throw placeErr;
-            if (placeData?.fee !== null && placeData?.fee !== undefined) return Number(placeData.fee);
-            return null;
+            if (!placeData || placeData.fee === null || placeData.fee === undefined) return null;
+            destinationName = placeData.name;
+            return Number(placeData.fee);
           }
           const { data, error } = await sb.from("shipping_rates").select("fee").eq("governorate", g).maybeSingle();
           if (error) throw error;
@@ -174,7 +176,6 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   if (!pay.ok) return { ok: false, error: pay.error };
 
   // 5) one atomic write
-  const destinationName = customer.place || customer.governorate;
   const { data, error } = await sb.rpc("create_order", {
     p_order: {
       customer_name: customer.name,

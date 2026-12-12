@@ -2,14 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SEED_COLORS } from "@/lib/data/seed-source";
 import { seedCategories } from "@/lib/seed-categories";
 import { seedProducts } from "@/lib/seed-products";
+import { cleanCustomer, validateCustomer } from "@/lib/checkout";
 
 const PROOF = "proofs/2026-03/0b6c1f4e-8c0e-4f0a-9d53-0d1c3f3f2a11.png";
 const UP = "uploads/2026-03/0b6c1f4e-8c0e-4f0a-9d53-0d1c3f3f2a11.png";
 
+// A representative UUID; the stored display name retains both spaces before the parenthesis.
+const PLACE_ID = "6c17d096-1679-4ab5-89ae-3516eb2170a3";
+const PLACE_NAME = "مدن جديد  (العبور -مدينتي - التجمع -اكتوبر- زايد)";
+
 // ---- a tiny fake of the service-role client (only what placeOrder touches) ----
 const state = {
   fees: { القاهرة: 40, الجيزة: null } as Record<string, number | null>,
-  places: { "مدينة نصر": 55 } as Record<string, number>,
+  places: { [PLACE_ID]: { name: PLACE_NAME, fee: 80 } } as Record<string, { name: string; fee: number }>,
   existing: new Set<string>([UP, PROOF]),
   rpcCalls: [] as { name: string; args: { p_order: Record<string, unknown>; p_items: Record<string, unknown>[] } }[],
   rpcError: null as { message: string } | null,
@@ -34,6 +39,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     const sb = {
       from(table: string) {
         let eqVal = "";
+        let eqCol = "";
         const q = chain(() => {
           if (table === "products") {
             const cats = new Map(seedCategories.map((c) => [c.id, c]));
@@ -50,11 +56,12 @@ vi.mock("@/lib/supabase/admin", () => ({
             };
           }
           if (table === "shipping_rates") return { data: eqVal in state.fees ? { fee: state.fees[eqVal] } : null, error: null };
-          if (table === "shipping_places") return { data: eqVal in state.places ? { fee: state.places[eqVal] } : null, error: null };
+          if (table === "shipping_places") return { data: eqCol === "id" ? state.places[eqVal] ?? null : null, error: null };
           return { data: null, error: null };
         });
         const origEq = q.eq as () => unknown;
-        q.eq = (_c: string, v: string) => {
+        q.eq = (col: string, v: string) => {
+          eqCol = col;
           eqVal = v;
           return origEq();
         };
@@ -204,17 +211,29 @@ describe("placeOrder", () => {
     expect(state.rpcCalls).toHaveLength(0);
   });
 
-  it("prices standalone shipping places independently and snapshots the applied shipping price", async () => {
-    const r = await place({
-      customer: { ...customer, governorate: "مدينة نصر", place: "مدينة نصر" },
-    });
+  it("validates the standalone place by ID and preserves its exact saved label and fee", async () => {
+    const standalone = cleanCustomer({ ...customer, governorate: "", placeId: PLACE_ID });
+    expect(validateCustomer(standalone, [PLACE_ID])).toEqual({});
+    const r = await place({ customer: standalone });
     expect(r.ok).toBe(true);
     const { p_order } = state.rpcCalls[0].args;
-    expect(p_order.governorate).toBe("مدينة نصر");
+    expect(p_order.governorate).toBe(PLACE_NAME);
     expect(p_order.place).toBeNull();
-    expect(p_order.shipping).toBe(55);
-    expect(p_order.total).toBe(Number(p_order.subtotal) + 55);
+    expect(p_order.shipping).toBe(80);
+    expect(p_order.total).toBe(Number(p_order.subtotal) + 80);
     expect(p_order.deposit_amount).toBe(Math.round((Number(p_order.total) * 0.5) * 100) / 100);
+  });
+
+  it("keeps the governorate rate unchanged when there is no place ID", async () => {
+    expect((await place()).ok).toBe(true);
+    expect(state.rpcCalls[0].args.p_order).toMatchObject({ governorate: "القاهرة", place: null, shipping: 40 });
+  });
+
+  it("rejects an unknown place ID instead of falling back to a governorate rate", async () => {
+    const unlisted = { ...customer, placeId: "13eb741e-5f45-46a0-891a-745d8e151b2b" };
+    expect(validateCustomer(cleanCustomer(unlisted), [PLACE_ID]).governorate).toBeDefined();
+    expect(await place({ customer: unlisted })).toMatchObject({ ok: false, fieldErrors: { governorate: expect.any(String) } });
+    expect(state.rpcCalls).toHaveLength(0);
   });
 
   it("surfaces a database failure without leaking details", async () => {
