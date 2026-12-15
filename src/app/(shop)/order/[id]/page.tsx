@@ -113,6 +113,25 @@ async function OrderContent({ params }: PageProps<"/order/[id]">) {
           <p className="muted" style={{ margin: 0, fontSize: 16 }}>وصلنا طلبك. احتفظ برقم الطلب للرجوع إليه.</p>
         </div>
 
+        {/* delivery time: a range, never a date */}
+        <div
+          style={{
+            margin: "0 0 32px",
+            padding: "16px 18px",
+            borderRadius: 14,
+            background: "var(--image)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 3,
+          }}
+        >
+          <span className="eyebrow" style={{ margin: 0 }}>مدة التجهيز</span>
+          <span style={{ fontSize: 17, fontWeight: 500 }}>الأوردر بياخد من ١٠ لـ ١٥ يوم</span>
+          <span className="muted" style={{ fontSize: 14, lineHeight: 1.65 }}>
+            من تأكيد الطلب لحد ما يوصلك، ونتواصل معاك لو حصل تأخير.
+          </span>
+        </div>
+
         <section aria-label="المنتجات">
           {order.order_items.map((it) => {
             const photo = it.product_image_snapshot === undefined && it.product_id

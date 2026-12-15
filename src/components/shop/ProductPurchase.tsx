@@ -59,29 +59,24 @@ function PurchaseForm({ product: p, initial, onSuccess }: { product: Product; in
   );
   const noColors = rules.colors && p.colors.length === 0;
   const lineColor = rules.colors ? color : null;
-  // DIY products have no "as is" option: "ارفع تصميمك" is preselected
-  const isTextile = ["aprons", "towels"].includes(p.category_slug);
-  const isDiyTextile = isTextile && !!p.is_diy;
-  const isNormalTextile = isTextile && !p.is_diy;
-
-  const defaultMode: OrderMode = isNormalTextile ? "name" : isDiyTextile ? "design" : rules.standard ? "standard" : "design";
-  const [mode, setMode] = useState<OrderMode>(() => {
-    if (isNormalTextile) return "name";
-    if (isDiyTextile) return "design";
-    return rules.customization && initial?.mode && (rules.standard || initial.mode !== "standard")
-      ? initial.mode
-      : rules.customization
-        ? defaultMode
-        : "standard";
+  // The options are exactly what the server will accept for this product (productRules.allowedModes):
+  // a normal product offers "اكتب اسمك عليه" only, a make-it-yourself one offers "ارفع تصميمك" only,
+  // couples offers both, and bags stay "زي ما هو" only. No category slug is special-cased here, so a
+  // new category follows its own product flags without touching this file.
+  const ways = rules.allowedModes.map((id) => {
+    const way = WAYS.find((w) => w.id === id) ?? WAYS[0];
+    // the make-it-yourself card keeps its own wording
+    return rules.isDiy && id === "design" ? { ...way, title: "أضف تصميمك" } : way;
   });
 
-  const ways = isNormalTextile
-    ? WAYS.filter((w) => w.id === "name")
-    : isDiyTextile
-      ? [{ id: "design" as OrderMode, title: "أضف تصميمك", sub: "لوجو، رسمة أو صورة" }]
-      : rules.standard
-        ? WAYS
-        : WAYS.filter((w) => w.id !== "standard");
+  // The mode preselected on load: today's preference (standard for bags, name for a normal product,
+  // design for make-it-yourself and for couples), never a mode that is not offered.
+  const preferredMode: OrderMode = rules.standard ? "standard" : rules.isDiy ? "design" : rules.deposit ? "name" : "design";
+  const defaultMode: OrderMode = rules.allowedModes.includes(preferredMode) ? preferredMode : rules.allowedModes[0];
+  const [mode, setMode] = useState<OrderMode>(() => {
+    const start = rules.customization && initial?.mode ? initial.mode : defaultMode;
+    return rules.allowedModes.includes(start) ? start : defaultMode;
+  });
   const [qty, setQty] = useState(initial?.qty ?? 1);
   const [name, setName] = useState(initial?.text ?? "");
   const [font, setFont] = useState<FontId>(initial?.font ?? "ruqaa");

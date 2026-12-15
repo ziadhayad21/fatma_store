@@ -82,6 +82,24 @@ export function OrderPlacedDialog({ order, open, onClose }: { order: PlacedOrder
         <p id={descId} className="op-line">
           {order.deposit ? "هنراجع تحويل العربون ونتواصل معاك لتأكيد الطلب." : "شكرًا لطلبك! هنتواصل معاك قريب لتأكيد الطلب."}
         </p>
+        {/* delivery time: a range, never a date */}
+        <div
+          style={{
+            width: "100%",
+            margin: "6px 0 0",
+            padding: "14px 16px",
+            borderRadius: 12,
+            background: "var(--image)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 3,
+          }}
+        >
+          <span style={{ fontSize: 16, fontWeight: 500 }}>الأوردر بياخد من ١٠ لـ ١٥ يوم</span>
+          <span className="muted" style={{ fontSize: 13, lineHeight: 1.65 }}>
+            بنبدأ نجهزه بعد تأكيد الطلب، ونتواصل معاك على نفس الرقم.
+          </span>
+        </div>
 
         {sent ? (
           <p className="op-thanks" role="status">
