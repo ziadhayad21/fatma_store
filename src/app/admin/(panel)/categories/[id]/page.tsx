@@ -16,6 +16,7 @@ export default async function CategoryEdit({ params, searchParams }: PageProps<"
   let values: CategoryFormValues = {
     id: "new",
     name_ar: "",
+    piece_noun_ar: "",
     slug: "",
     description_ar: "",
     promo_title_ar: "",
@@ -32,6 +33,7 @@ export default async function CategoryEdit({ params, searchParams }: PageProps<"
     values = {
       id: c.id,
       name_ar: c.name_ar,
+      piece_noun_ar: c.piece_noun_ar ?? "",
       slug: c.slug,
       description_ar: c.description_ar,
       promo_title_ar: c.promo_title_ar,

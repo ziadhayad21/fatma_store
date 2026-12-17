@@ -52,6 +52,20 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* delivery strip, right under the hero */}
+      <section className="strip" aria-label="مدة التوصيل">
+        <p className="strip-lead">الأوردر بياخد من ١٠ لـ ١٥ يوم</p>
+        <p className="strip-sub">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 7h11v9H3z" />
+            <path d="M14 10h4l3 3v3h-7z" />
+            <circle cx="7" cy="18" r="1.6" />
+            <circle cx="17.5" cy="18" r="1.6" />
+          </svg>
+          <span>توصيل جميع محافظات مصر</span>
+        </p>
+      </section>
+
       <section className="sec dept-sec" id="categories">
         <div className="wrap">
           <div className="sh dept-head rv">

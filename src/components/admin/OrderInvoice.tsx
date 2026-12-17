@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { formatDay } from "@/lib/admin/format";
 import { formatPrice } from "@/lib/format";
-import { itemOptionLine, itemPieceLines } from "@/lib/admin/order-item";
+import { itemNameLine, itemOptionLine, itemPieceLines } from "@/lib/admin/order-item";
 import type { StoredPiece } from "@/lib/couples";
 import { roundMoney } from "@/lib/pricing/discount";
 import { getItemCustomizationNote, type DepositStatus, type ProductColor } from "@/lib/product-rules";
@@ -14,6 +14,10 @@ export type InvoiceItem = {
   mode: OrderMode;
   text: string | null;
   font: FontId | null;
+  /** the name the admin typed for a mode that has no text field (design / couples) */
+  custom_name?: string | null;
+  /** the category's own noun: it is the word on the name line (المريلة / الفوطة / الشنطة) */
+  piece_noun?: string | null;
   color?: ProductColor | null;
   color_name?: string | null;
   qty: number;
@@ -102,10 +106,16 @@ export function OrderInvoice({ order, items }: { order: InvoiceOrder; items: Inv
           {items.map((item) => {
             const unit = listUnit(item);
             const note = getItemCustomizationNote(order.customization_notes, item, items);
+            const nameLine = itemNameLine(item);
             return (
               <tr key={item.id}>
                 <td>
                   <strong dir="auto">{item.name_snapshot}</strong>
+                  {nameLine && (
+                    <div className="invoice-name" dir="auto">
+                      {nameLine.label}: <b>{nameLine.name}</b>
+                    </div>
+                  )}
                   <div className="invoice-option" dir="auto">{itemDetails(item, note)}</div>
                   {itemPieceLines(item).map((line, k) => (
                     <div className="invoice-option invoice-piece" dir="auto" key={k}>{line}</div>

@@ -17,6 +17,7 @@ const paths = {
   box: ["M4 7l8-4 8 4-8 4z", "M4 7v10l8 4 8-4V7M12 11v10"],
   type: ["M4 7V5h16v2M9 19h6M12 5v14"],
   eye: ["M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],
+  pencil: ["M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z", "M14.5 6.5l3 3"],
 } as const;
 
 export type IconName = keyof typeof paths;

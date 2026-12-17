@@ -24,14 +24,21 @@ export const metadata = { title: "تفاصيل الطلب" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DEPOSIT_METHOD_AR: Record<string, string> = { instapay: "إنستاباي", wallet: "محفظة إلكترونية" };
 
+/** products.categories is a joined row (or an array of them): keep the piece noun it carries. */
+function categoryPieceNoun(c: { piece_noun_ar: string | null } | { piece_noun_ar: string | null }[] | null): string | null {
+  const row = Array.isArray(c) ? c[0] : c;
+  return (row?.piece_noun_ar ?? "").trim() || null;
+}
+
 type Item = InvoiceItem & {
   product_id: string | null;
   design_path: string | null;
 };
 type Signed = { view?: string; download?: string };
 
-export default async function OrderDetail({ params }: PageProps<"/admin/orders/[id]">) {
+export default async function OrderDetail({ params, searchParams }: PageProps<"/admin/orders/[id]">) {
   const { id } = await params;
+  const sp = await searchParams;
   if (!UUID.test(id)) notFound();
   const { supabase } = await requireAdmin();
 
@@ -47,9 +54,9 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
   // product photos for the standard / name lines
   const ids = [...new Set(items.map((i) => i.product_id).filter((x): x is string => !!x))];
   const { data: prods } = ids.length
-    ? await supabase.from("products").select("id, slug, images").in("id", ids)
-    : { data: [] as { id: string; slug: string; images: ProductImage[] }[] };
-  const photo = new Map((prods ?? []).map((p) => [p.id, { slug: p.slug, img: (p.images as ProductImage[])?.[0] }]));
+    ? await supabase.from("products").select("id, slug, images, categories(piece_noun_ar)").in("id", ids)
+    : { data: [] as { id: string; slug: string; images: ProductImage[]; categories: { piece_noun_ar: string | null } | { piece_noun_ar: string | null }[] | null }[] };
+  const photo = new Map((prods ?? []).map((p) => [p.id, { slug: p.slug, img: (p.images as ProductImage[])?.[0], piece_noun: categoryPieceNoun(p.categories) }]));
 
   // customer uploads live in the private bucket: signed URLs are created with the signed-in admin session
   // (the storage policy only lets admins do this)
@@ -96,6 +103,7 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
   return (
     <>
       <div className="adm-order-screen adm-od">
+        {Boolean(sp.saved) && <p className="adm-ok" role="status">اتحفظت التعديلات.</p>}
         <header className="adm-od-head">
           <div className="adm-od-title">
             <Link href="/admin/orders" className="adm-od-back">← الطلبات</Link>
@@ -106,6 +114,10 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
             <time className="adm-sub" dateTime={data.created_at}>{formatDay(data.created_at)}</time>
           </div>
           <div className="adm-od-actions">
+            <Link href={`/admin/orders/${data.id}/edit`} className="adm-btn primary">
+              <Icon name="pencil" size={16} />
+              <span>تعديل الطلب</span>
+            </Link>
             <StatusForm id={data.id} status={status} />
             <PrintInvoiceButton />
           </div>
@@ -286,7 +298,10 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
         </div>
         <DeleteOrder id={data.id} number={data.number} />
       </div>
-      <OrderInvoice order={data} items={items} />
+      <OrderInvoice
+        order={data}
+        items={items.map((it) => ({ ...it, piece_noun: it.product_id ? photo.get(it.product_id)?.piece_noun ?? null : null }))}
+      />
     </>
   );
 }

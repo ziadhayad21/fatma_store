@@ -248,6 +248,7 @@ export async function saveCategory(_prev: SaveState, formData: FormData): Promis
   if (!isNew && !UUID.test(id)) return { ok: false, message: "قسم غير صحيح." };
 
   const name_ar = txt(formData, "name_ar");
+  const piece_noun_ar = txt(formData, "piece_noun_ar");
   const description_ar = txt(formData, "description_ar");
   const promo_title_ar = txt(formData, "promo_title_ar");
   const sort = int(txt(formData, "sort") || "0");
@@ -258,6 +259,7 @@ export async function saveCategory(_prev: SaveState, formData: FormData): Promis
   const imgs = parseImages(formData.get("images"), publicEnv.supabaseUrl);
 
   if (name_ar.length < 1 || name_ar.length > 80) errors.name_ar = "اكتب اسم القسم (حتى 80 حرف).";
+  if (piece_noun_ar.length > 40) errors.piece_noun_ar = "اسم القطعة طويل (حتى 40 حرف).";
   if (description_ar.length > 600) errors.description_ar = "الوصف طويل (حتى 600 حرف).";
   if (promo_title_ar.length > 120) errors.promo_title_ar = "العنوان طويل (حتى 120 حرف).";
   if (sort === null) errors.sort = "رقم غير صحيح.";
@@ -268,6 +270,7 @@ export async function saveCategory(_prev: SaveState, formData: FormData): Promis
   const first = imgs.ok ? imgs.images[0] : { src: "", alt: "", position: "center" };
   const row = {
     name_ar,
+    piece_noun_ar: piece_noun_ar || null,
     description_ar,
     promo_title_ar,
     image: first.src,

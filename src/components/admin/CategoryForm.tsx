@@ -9,6 +9,8 @@ import { ImagesField } from "./ImagesField";
 export type CategoryFormValues = {
   id: string; // "new" for a new category
   name_ar: string;
+  /** the singular word used on the receipt: «الاسم على المريلة» */
+  piece_noun_ar: string;
   slug: string;
   description_ar: string;
   promo_title_ar: string;
@@ -38,6 +40,20 @@ export function CategoryForm({ values: v }: { values: CategoryFormValues }) {
           {err("name_ar")}
         </div>
         <CatalogSlugField name={name} savedSlug={v.slug} kind="category" />
+      </div>
+      <div className="adm-f">
+        <label htmlFor="piece_noun_ar">اسم القطعة بالمفرد (بيظهر في الفاتورة)</label>
+        <input
+          id="piece_noun_ar"
+          name="piece_noun_ar"
+          type="text"
+          defaultValue={v.piece_noun_ar}
+          maxLength={40}
+          placeholder="مثلاً: المريلة"
+          aria-invalid={!!e.piece_noun_ar}
+        />
+        <span className="adm-hint">الفاتورة بتكتب «الاسم على …» بالكلمة دي. لو سيبتها فاضية بتكتب «القطعة».</span>
+        {err("piece_noun_ar")}
       </div>
       <div className="adm-f">
         <label htmlFor="description_ar">وصف القسم (سطر واحد تحت العنوان)</label>

@@ -140,6 +140,17 @@
     font-size: 8.5pt;
     color: #444;
   }
+  /* the name printed on the piece: one clear bold line right under the product name */
+  .invoice-name {
+    margin-top: 1mm;
+    font-size: 10pt;
+    color: #222;
+  }
+  .invoice-name b {
+    font-size: 11pt;
+    font-weight: 700;
+    color: #000;
+  }
   .invoice-piece {
     padding-inline-start: 3mm;
   }
